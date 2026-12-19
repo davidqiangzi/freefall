@@ -1,0 +1,80 @@
+name: Package signed Chinese DMG
+on:
+  push:
+    branches: [codex/macos-zh-hans]
+    paths: [releases/build-zh.json]
+permissions:
+  contents: read
+concurrency:
+  group: freefall-chinese-dmg
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'davidqiangzi/freefall' && github.ref == 'refs/heads/codex/macos-zh-hans'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      IMAGE: Freefall-zh-Hans-macOS-arm64.dmg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify inputs and retrieve signed program from the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          cfg=releases/build-zh.json
+          tag=$(jq -er '.tag | select(test("^zh-v[0-9]+[.][0-9]+[.][0-9]+$"))' "$cfg")
+          test "$tag" = "zh-v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' app/Resources/Freefall-Info.plist)"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$(jq -r .commit "$cfg")"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" --pattern "$tag-signed-parts.tar.xz"
+          echo "$(jq -r .parts "$cfg")  $tag-signed-parts.tar.xz" | shasum -a 256 -c -
+      - name: Assemble app and check the signed build before and after imaging
+        run: |
+          set -euo pipefail
+          cfg=releases/build-zh.json
+          upstream=$(/usr/libexec/PlistBuddy -c 'Print FreefallUpstreamVersion' app/Resources/Freefall-Info.plist)
+          curl -fLsS --proto '=https' --proto-redir '=https' --retry 3 -o upstream.dmg "https://github.com/walidboulanouar/freefall/releases/download/v$upstream/Freefall-macOS.dmg"
+          echo "$(jq -r .upstream "$cfg")  upstream.dmg" | shasum -a 256 -c -
+          mkdir stage mountpoint
+          hdiutil attach -readonly -noautoopen -nobrowse -mountpoint "$PWD/mountpoint" upstream.dmg
+          codesign --verify --strict --deep mountpoint/Freefall.app
+          mkdir -p stage/Freefall.app/Contents/Resources
+          ditto mountpoint/Freefall.app/Contents/Resources/brain stage/Freefall.app/Contents/Resources/brain
+          hdiutil detach "$PWD/mountpoint"
+          cp app/Resources/AppIcon.icns stage/Freefall.app/Contents/Resources/
+          tar -xJf "$TAG-signed-parts.tar.xz" -C stage
+          ln -s /Applications stage/Applications
+          verify() {
+            echo "$(jq -r .binary "$cfg")  $1/Contents/MacOS/Freefall" | shasum -a 256 -c -
+            codesign --verify --strict --deep "$1"
+            codesign -dvvv "$1" 2>&1 | grep -Fx "CDHash=$(jq -r .cdhash "$cfg")"
+            cmp "$1/Contents/Info.plist" app/Resources/Freefall-Info.plist
+            for f in update.py update_keys.json; do
+              cmp "$1"/Contents/Resources/brain/python/lib/python*/site-packages/freefall/"$f" "src/freefall/$f"
+            done
+            test -r "$1/Contents/Resources/Freefall_FreefallCore.bundle/zh-Hans.lproj/Localizable.strings"
+          }
+          verify stage/Freefall.app
+          hdiutil create -srcfolder stage -fs HFS+ -format UDZO -volname "Freefall $TAG" "$IMAGE"
+          hdiutil verify "$IMAGE"
+          hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$PWD/mountpoint" "$IMAGE"
+          verify mountpoint/Freefall.app
+          test "$(readlink mountpoint/Applications)" = /Applications
+          mountpoint/Freefall.app/Contents/Resources/brain/python/bin/python3 -IB -c 'from freefall import update; assert update.FEED_REPO == "davidqiangzi/freefall" and update.load_keys()'
+          hdiutil detach "$PWD/mountpoint"
+          shasum -a 256 "$IMAGE"
+          stat -f 'Image size %z' "$IMAGE"
+      - name: Attach verified image to draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" "$IMAGE"
