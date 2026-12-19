@@ -109,7 +109,7 @@ extension AppState {
         if case .waiting = chatgptSigningIn { return }
         guard let launch = findCodex() else {
             chatgptSignIn = .missing
-            chatgptSigningIn = .failed("The Codex CLI is not installed. Install it (github.com/openai/codex), then sign in here.")
+            chatgptSigningIn = .failed(L("The Codex CLI is not installed. Install it (github.com/openai/codex), then sign in here."))
             return
         }
         chatgptSigningIn = .waiting(page: nil)
