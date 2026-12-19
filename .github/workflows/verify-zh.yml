@@ -2,7 +2,7 @@ name: Verify published Chinese DMG
 on:
   push:
     branches: [codex/macos-zh-hans]
-    paths: [releases/published-zh.json]
+    paths: [releases/published-zh.json, .github/workflows/verify-zh.yml]
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Read the live release list with the runner's read-only API quota
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api 'repos/davidqiangzi/freefall/releases?per_page=20' > releases.json
       - name: Download from the public release, verify the app and exercise its updater
         run: |
           set -euo pipefail
@@ -35,10 +39,26 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dvvv "$app" 2>&1 | grep -Fx "CDHash=$(jq -r .cdhash "$receipt")"
           py="$app/Contents/Resources/brain/python/bin/python3"
-          "$py" -IB -m freefall.cli update check --json --current "$old" --platform macos-arm64 | tee offer.json
-          jq -e --arg v "$v" '.status=="available" and .version==$v and .tag==("zh-v"+$v)' offer.json
-          "$py" -IB -m freefall.cli update check --json --current "$v" --platform macos-arm64 | tee current.json
-          jq -e '.status=="up_to_date"' current.json
-          "$py" -IB -m freefall.cli update download --json --current "$old" --platform macos-arm64 --to "$PWD/verified" | tee download.json
-          jq -e '.status=="downloaded"' download.json
+          # Only the API listing uses the runner quota. The mounted client's
+          # manifest, signature and DMG downloads remain anonymous.
+          "$py" -IB - "$old" "$v" <<'PY'
+          from pathlib import Path
+          from unittest.mock import patch
+          from freefall import update
+          import sys
+          old, current = sys.argv[1:]
+          assert update.FEED_REPO == "davidqiangzi/freefall"
+          fetch = update.fetch
+          def with_listing(feed, url, *args, **kwargs):
+              if url == update.Feed().releases_api:
+                  return Path("releases.json").read_bytes()
+              return fetch(feed, url, *args, **kwargs)
+          with patch.object(update, "fetch", with_listing):
+              offer = update.check(old, "macos-arm64")
+              assert offer["status"] == "available" and offer["version"] == current and offer["tag"] == "zh-v" + current
+              assert update.check(current, "macos-arm64")["status"] == "up_to_date"
+              result = update.download(old, Path("verified"), "macos-arm64")
+              assert result["status"] == "downloaded"
+              print("Verified upgrade", old, current, result["asset"]["sha256"])
+          PY
           cmp "$image" "verified/$image"
