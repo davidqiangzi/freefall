@@ -14,7 +14,7 @@ public enum L10n {
         let appLanguage = Bundle.main.bundleIdentifier.flatMap {
             UserDefaults.standard.persistentDomain(forName: $0)?["AppleLanguages"] as? [String]
         }?.first
-        return normalized(appLanguage ?? Locale.preferredLanguages.first ?? "en")
+        return normalized(appLanguage ?? (Bundle.main.object(forInfoDictionaryKey: "FreefallChannel") != nil ? "zh-Hans" : Locale.preferredLanguages.first ?? "en"))
     }()
 
     private static let isRunningTests: Bool = {

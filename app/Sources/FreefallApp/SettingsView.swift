@@ -556,7 +556,7 @@ struct SettingsView: View {
                     DropMark(size: 36)
                     VStack(alignment: .leading) {
                         Text("Freefall").font(T.title)
-                        Text(Lf("Version %@. Open source, model-agnostic.", Freefall.version)).font(T.callout).foregroundStyle(P.ink2)
+                        Text(Lf("Version %@. Open source, model-agnostic.", (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? Freefall.version))).font(T.callout).foregroundStyle(P.ink2)
                     }
                 }
             }

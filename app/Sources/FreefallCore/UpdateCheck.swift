@@ -99,7 +99,7 @@ public enum UpdateCheck {
         case "no_build": return .noBuild(raw.message.map(L) ?? L("There is no build for this Mac."))
         case "error": return .failed(raw.error.map(L) ?? unreadable, releases: releases)
         case "available", "downloaded":
-            guard let v = raw.version, let tag = raw.tag, let asset = raw.asset, tag == "v" + v,
+            guard let v = raw.version, let tag = raw.tag, let asset = raw.asset, tag == (releases == chineseReleases ? "zh-v" : "v") + v,
                   asset.size > 0, asset.sha256.count == 64 else { return .failed(unreadable, releases: releases) }
             guard isNewer(v, than: current) else {
                 return .failed(Lf("The update would not be newer than %@, so it was refused.", current), releases: releases)
@@ -122,6 +122,16 @@ public enum UpdateCheck {
     }
 
     // MARK: - Commands
+
+    public static let chineseReleases = URL(string: "https://github.com/davidqiangzi/freefall/releases")!
+
+    public static func chineseOffer(_ offer: Offer) -> Bool {
+        offer.releasesURL == chineseReleases && offer.tag == "zh-v" + offer.version
+            && offer.notesURL == chineseReleases.appendingPathComponent("tag/" + offer.tag)
+            && offer.asset.name == "Freefall-zh-Hans-macOS-arm64.dmg"
+            && offer.asset.sha256.allSatisfy { $0.isHexDigit }
+            && isNewer(offer.version, than: offer.current)
+    }
 
     public static let module = ["-m", "freefall.cli", "update"]
 

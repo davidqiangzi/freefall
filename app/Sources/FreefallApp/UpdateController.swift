@@ -7,7 +7,7 @@ import FreefallCore
 /// Flow: check (one GET, in the brain), then "Freefall X is available (you
 /// have Y). Download?", download with progress in the menu (the brain checks
 /// the signed manifest and SHA-256), stage and check the code signature, then
-/// "Ready. Restart and install?". Two confirmations; never during a task.
+/// "Ready. Restart and install?". One explicit install confirmation. Recheck if a task intervenes.
 /// Nothing runs until the user clicks or turns the daily check on.
 final class UpdateController: NSObject {
     enum Phase: Equatable {
@@ -45,6 +45,7 @@ final class UpdateController: NSObject {
         self.appURL = appURL
         self.current = current
         installer = UpdateInstaller(profile: Self.profile)
+        installer.requireChineseChannel = true
         super.init()
     }
 
@@ -81,11 +82,13 @@ final class UpdateController: NSObject {
     }
 
     func runner() -> UpdateCheck.Runner? {
-        guard let cmd = try? BrainLaunch.pythonCommand(
-            UpdateCheck.module, install: BrainProcess.readInstall(), bundlePath: appURL.path,
-            uvCandidates: BrainProcess.uvCandidates, exists: { FileManager.default.fileExists(atPath: $0) })
-        else { return nil }
-        return UpdateCheck.Runner(command: cmd)
+        // No alternate interpreter, dev checkout or test feed in a distributed build.
+        let python = appURL.appendingPathComponent("Contents/Resources/brain/python/bin/python3")
+        guard FileManager.default.isExecutableFile(atPath: python.path) else { return nil }
+        var env = ProcessInfo.processInfo.environment
+        env.removeValue(forKey: "FREEFALL_UPDATE_TEST_FEED")
+        env.removeValue(forKey: "FREEFALL_UPDATE_TEST_KEYS")
+        return UpdateCheck.Runner(executable: python.path, prefix: ["-I", "-B"], environment: env)
     }
 
     // MARK: - Menu
@@ -142,6 +145,14 @@ final class UpdateController: NSObject {
     }
 
     func handle(_ outcome: UpdateCheck.Outcome, trigger: UpdateCheck.Trigger) {
+        if case .available(let o) = outcome, !UpdateCheck.chineseOffer(o) {
+            if trigger == .user { fail(UpdateCheck.unreadable, releases: UpdateCheck.chineseReleases) }
+            return
+        }
+        if case .upToDate = outcome, trigger == .user {
+            tell(Lf("Freefall Simplified Chinese %@ is up to date.", current), releases: UpdateCheck.chineseReleases)
+            return
+        }
         switch UpdateCheck.next(after: outcome, trigger: trigger) {
         case .askToDownload:
             if case .available(let o) = outcome {
@@ -155,8 +166,8 @@ final class UpdateController: NSObject {
             }
         case .tellUser(let words):
             switch outcome {
-            case .noKey(_, let u): tell(words, releases: u)
-            case .failed(_, let u): fail(words, releases: u)
+            case .noKey: tell(words, releases: UpdateCheck.chineseReleases)
+            case .failed: fail(words, releases: UpdateCheck.chineseReleases)
             default: tell(words, releases: nil)
             }
         case .stayQuiet:
@@ -167,11 +178,13 @@ final class UpdateController: NSObject {
     func askToDownload(_ o: UpdateCheck.Offer) {
         state.updateNote = nil
         let size = ByteCountFormatter.string(fromByteCount: o.asset.size, countStyle: .file)
-        let a = alert(Lf("Freefall %@ is available (you have %@). Download?", o.version, o.current),
-                      Lf("%@ from GitHub. Freefall checks its signature before anything is installed.", size),
-                      buttons: [L("Download"), L("Later"), L("Release notes")])
+        let a = alert(Lf("Install Freefall Simplified Chinese %@? Current version: %@", o.version, o.current),
+                      Lf("%@ from davidqiangzi/freefall. Verify, install and restart, then check the app and its backend. The previous version is kept.", size),
+                      buttons: [L("Install and restart"), L("Later"), L("Release notes")], safeDefault: 1)
         switch a {
-        case .alertFirstButtonReturn: download(o)
+        case .alertFirstButtonReturn:
+            guard !taskRunning else { return tell(UpdateCheck.stopTaskFirst, releases: nil) }
+            download(o)
         case .alertThirdButtonReturn: if let u = o.notesURL { NSWorkspace.shared.open(u) }
         default: break  // Later: stays in the menu as "Download Freefall X…"
         }
@@ -192,8 +205,16 @@ final class UpdateController: NSObject {
             guard case .downloaded(let got) = outcome, let path = got.path else {
                 DispatchQueue.main.async {
                     self?.phase = .idle
-                    if case .failed(let why, let u) = outcome { self?.fail(why, releases: u ?? o.releasesURL) }
+                    if case .failed(let why, _) = outcome { self?.fail(why, releases: o.releasesURL) }
                     else { self?.fail(UpdateCheck.unreadable, releases: o.releasesURL) }
+                }
+                return
+            }
+            guard UpdateCheck.chineseOffer(got), got.tag == o.tag, got.asset == o.asset,
+                  path == URL(fileURLWithPath: dir).appendingPathComponent(o.asset.name).path else {
+                DispatchQueue.main.async {
+                    self?.phase = .idle
+                    self?.fail(L("The release changed. Check again before installing."), releases: o.releasesURL)
                 }
                 return
             }
@@ -207,7 +228,11 @@ final class UpdateController: NSObject {
                 switch staged {
                 case .success(let s):
                     self.phase = .ready(got, s)
-                    self.askToRestart(got, s)
+                    if self.taskRunning {
+                        self.tell(UpdateCheck.stopTaskFirst, releases: nil)
+                    } else {
+                        self.install(s)
+                    }
                 case .failure(let e):
                     self.phase = .idle
                     self.fail((e as? UpdateInstall.Failure)?.message ?? e.localizedDescription, releases: got.releasesURL)
@@ -217,8 +242,8 @@ final class UpdateController: NSObject {
     }
 
     func askToRestart(_ o: UpdateCheck.Offer, _ s: UpdateInstaller.Staged) {
-        var info = Lf("Freefall %@ is downloaded and verified. Freefall quits and opens again.", o.version)
-        if let note = s.note { info += "\n\n" + note }
+        let info = Lf("Freefall %@ is downloaded and verified. Freefall quits and opens again.", o.version)
+
         let a = alert(L("Ready. Restart and install?"), info, buttons: [L("Restart"), L("Later")], safeDefault: 1)
         guard a == .alertFirstButtonReturn else { return }
         if case .waitForTask(let why) = UpdateCheck.installGate(taskRunning: taskRunning) {
@@ -261,7 +286,33 @@ final class UpdateController: NSObject {
     // MARK: - Rollback
 
     func brainResult(ok: Bool) {
-        if case .offerRollback = installer.recordBrain(ok: ok, version: current) {
+        guard let pending = installer.load(), pending.toVersion == current, !pending.healthy else { return }
+        if ok {
+            do {
+                try UpdateInstaller.verifyChineseBuild(appURL, against: installer.previousApp)
+                guard UpdateInstaller.bundleInfo(appURL).version == current else {
+                    throw UpdateInstall.Failure(UpdateCheck.unreadable)
+                }
+            } catch {
+                _ = installer.recordBrain(ok: false, version: current)
+                _ = installer.recordBrain(ok: false, version: current)
+                changed()
+                DispatchQueue.main.async { self.askToRollback() }
+                return
+            }
+        }
+        let result = installer.recordBrain(ok: ok, version: current)
+        if result == .confirmed {
+            let grants = state.currentPermissions()
+            state.recordStatus(grants)
+            let ready = grants.screenRecordingWorks && grants.accessibility && grants.microphone == .allowed
+            DispatchQueue.main.async {
+                self.tell(ready ? Lf("Updated to %@. App, backend and permissions verified.", self.current)
+                                : Lf("Updated to %@. App and backend verified. Review permissions in Settings.", self.current),
+                          releases: nil)
+            }
+        }
+        if case .offerRollback = result {
             changed()
             DispatchQueue.main.async { self.askToRollback() }
         }

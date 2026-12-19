@@ -185,6 +185,26 @@ public enum UpdateInstall {
 /// mount point, the previous app and the state live there.
 public final class UpdateInstaller {
     public let profile: URL
+    /// Production builds use the running app's own signing identity as well as the manifest.
+    public var requireChineseChannel = false
+
+    public static func verifyChineseBuild(_ app: URL, against installed: URL) throws {
+        let plist = app.appendingPathComponent("Contents/Info.plist")
+        let table = app.appendingPathComponent("Contents/Resources/Freefall_FreefallCore.bundle/zh-Hans.lproj/Localizable.strings")
+        var old: SecStaticCode?, new: SecStaticCode?, req: SecRequirement?
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
+        guard let d = NSDictionary(contentsOf: plist),
+              d["FreefallChannel"] as? String == "davidqiangzi/freefall",
+              d["CFBundleIdentifier"] as? String == "ai.freefall.app",
+              NSDictionary(contentsOf: table)?["Settings"] as? String == "设置",
+              SecStaticCodeCreateWithPath(installed as CFURL, [], &old) == errSecSuccess, let old,
+              SecStaticCodeCreateWithPath(app as CFURL, [], &new) == errSecSuccess, let new,
+              SecCodeCopyDesignatedRequirement(old, [], &req) == errSecSuccess, let req,
+              SecStaticCodeCheckValidity(new, flags, req) == errSecSuccess else {
+            throw UpdateInstall.Failure(L("The Chinese channel, resources or signing identity did not match."))
+        }
+    }
+
     public var signatures: UpdateInstall.SignatureChecking
     public var mounter: UpdateInstall.DiskImageMounting
     let fm = FileManager.default
@@ -267,6 +287,7 @@ public final class UpdateInstaller {
     }
 
     func check(staged: URL, runningApp: URL, expectedVersion: String, manifestTeamID: String?) throws {
+        if requireChineseChannel { try Self.verifyChineseBuild(staged, against: runningApp) }
         let new = Self.bundleInfo(staged), old = Self.bundleInfo(runningApp)
         guard let id = new.id, id == old.id else {
             throw UpdateInstall.Failure(Lf("The downloaded app is not Freefall (%@), so it was not installed.",
@@ -385,6 +406,12 @@ public final class UpdateInstaller {
             throw UpdateInstall.Failure(L("The previous version is no longer on this Mac."))
         }
         let previous = URL(fileURLWithPath: s.previousPath)
+        if requireChineseChannel {
+            guard previous.standardizedFileURL.path == previousApp.standardizedFileURL.path else {
+                throw UpdateInstall.Failure(UpdateInstall.runningBroken)
+            }
+            try Self.verifyChineseBuild(previous, against: runningApp)
+        }
         let staged = Self.stagedApp(next: runningApp)
         if fm.fileExists(atPath: staged.path) { try fm.removeItem(at: staged) }
         try fm.copyItem(at: previous, to: staged)

@@ -87,7 +87,7 @@
 "Ask before sending, deleting, paying or entering a password" = "在发送、删除、付款或输入密码前先询问";
 "Asking first is off. Turn it on in Settings > Safety." = "先询问已关闭。可在“设置 > 安全”中开启。";
 "Asks %@ whether the key works (a free request, no screenshot), then saves it to the login Keychain" = "向 %@ 确认密钥是否有效（免费请求，不发送屏幕截图），然后保存到登录钥匙串";
-"Asks GitHub for a newer signed release and only tells you; nothing downloads without your OK. Off: Freefall checks only when you pick Check for Updates in the menu-bar icon's right-click menu." = "向 GitHub 查询是否有更新且带签名的版本，仅通知你；未经你确认不会下载任何内容。关闭后：Freefall 只会在你从菜单栏图标的右键菜单中选取“检查更新…”时检查。";
+"Asks GitHub for a newer signed release and only tells you; nothing downloads without your OK. Off: Freefall checks only when you pick Check for Updates in the menu-bar icon's right-click menu." = "仅检查 davidqiangzi/freefall 发布的简体中文版。发现新版时会通知你，确认安装后才会下载并重启。";
 "Asks the Codex, Claude and Antigravity command line tools again whether they are signed in" = "重新询问 Codex、Claude 和 Antigravity 命令行工具是否已登录";
 "Assistive" = "辅助";
 "Available once Freefall runs as an app from its bundle." = "当 Freefall 以应用包形式运行时可用。";
@@ -117,7 +117,7 @@
 "Check again" = "重新检查";
 "Check and save" = "检查并保存";
 "Check and save key" = "检查并保存密钥";
-"Check for Updates…" = "检查更新…";
+"Check for Updates…" = "检查简体中文版更新…";
 "Check for updates once a day" = "每天检查一次更新";
 "Checked with %@, then saved to the login Keychain, never to a file. Return does this." = "已向 %@ 验证，然后保存到登录钥匙串，绝不写入文件。按回车键也会执行此操作。";
 "Checking" = "正在检查";
@@ -184,7 +184,7 @@
 "Double-clicked" = "已双击";
 "Download" = "下载";
 "Download %@" = "下载 %@";
-"Download Freefall %@…" = "下载 Freefall %@…";
+"Download Freefall %@…" = "安装简体中文版 %@…";
 "Download progress" = "下载进度";
 "Downloading %d%%" = "正在下载 %d%%";
 "Downloading Freefall %@… %d%%" = "正在下载 Freefall %@… %d%%";
@@ -670,7 +670,7 @@
 "Uses your own Codex CLI (codex login), no API key" = "使用你自己的 Codex CLI（codex login），无需 API 密钥";
 "Uses your real mouse and keyboard. Move to take over." = "使用你真实的鼠标和键盘。移动鼠标即可接管。";
 "Using the brain already running at %@." = "正在使用已在 %@ 运行的后台服务。";
-"Version %@. Open source, model-agnostic." = "版本 %@。开源，不绑定特定模型。";
+"Version %@. Open source, model-agnostic." = "简体中文版 %@ · davidqiangzi/freefall";
 "View releases" = "查看发布版本";
 "Voice" = "语音";
 "Voice engine" = "语音引擎";
@@ -820,3 +820,11 @@
 "The brain did not answer in time, so nothing was sent to it." = "后台服务响应超时，未发送任何内容。";
 "Another program is answering on the brain's port and could not prove it is the brain Freefall started. Nothing was sent to it." = "其他程序正在使用后台端口，无法确认服务身份。未发送任何内容。";
 "Freefall needs Accessibility access to hide password fields, so no screen is sent until it is allowed in System Settings > Privacy & Security > Accessibility." = "Freefall 需要辅助功能权限才能隐藏密码栏。请在“系统设置 > 隐私与安全性 > 辅助功能”中授权，在此之前不会发送屏幕内容。";
+"The Chinese channel, resources or signing identity did not match." = "简体中文更新来源、语言资源或签名身份不匹配，已停止安装。";
+"Install Freefall Simplified Chinese %@? Current version: %@" = "安装 Freefall 简体中文版 %@？当前版本为 %@";
+"%@ from davidqiangzi/freefall. Verify, install and restart, then check the app and its backend. The previous version is kept." = "从 davidqiangzi/freefall 下载 %@。校验通过后将安装并重启，自动检查应用与后台服务。保留上一版本以便回退。";
+"Install and restart" = "安装并重启";
+"Freefall Simplified Chinese %@ is up to date." = "Freefall 简体中文版 %@ 已是最新版本。";
+"The release changed. Check again before installing." = "发布内容已变更，请重新检查并确认安装。";
+"Updated to %@. App, backend and permissions verified." = "已更新至 %@。应用签名、中文资源、后台服务和权限检查均已通过。";
+"Updated to %@. App and backend verified. Review permissions in Settings." = "已更新至 %@。应用与后台服务检查通过，请在“设置 > 隐私”中检查权限。";
