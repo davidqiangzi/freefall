@@ -1,0 +1,44 @@
+name: Verify published Chinese DMG
+on:
+  push:
+    branches: [codex/macos-zh-hans]
+    paths: [releases/published-zh.json]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'davidqiangzi/freefall'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download from the public release, verify the app and exercise its updater
+        run: |
+          set -euo pipefail
+          receipt=releases/published-zh.json
+          v=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' "$receipt")
+          old=$(jq -er .previous "$receipt")
+          image=Freefall-zh-Hans-macOS-arm64.dmg
+          base=https://github.com/davidqiangzi/freefall/releases/download/zh-v$v
+          for f in "$image" SHA256SUMS freefall-update.json freefall-update.json.sig; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$base/$f" -o "$f"
+          done
+          echo "$(jq -r .sha256 "$receipt")  $image" | shasum -a 256 -c -
+          shasum -a 256 -c SHA256SUMS
+          hdiutil verify "$image"
+          mkdir mounted
+          hdiutil attach -readonly -noautoopen -nobrowse -mountpoint "$PWD/mounted" "$image"
+          trap 'hdiutil detach "$PWD/mounted"' EXIT
+          app="$PWD/mounted/Freefall.app"
+          codesign --verify --deep --strict "$app"
+          codesign -dvvv "$app" 2>&1 | grep -Fx "CDHash=$(jq -r .cdhash "$receipt")"
+          py="$app/Contents/Resources/brain/python/bin/python3"
+          "$py" -IB -m freefall.cli update check --json --current "$old" --platform macos-arm64 | tee offer.json
+          jq -e --arg v "$v" '.status=="available" and .version==$v and .tag==("zh-v"+$v)' offer.json
+          "$py" -IB -m freefall.cli update check --json --current "$v" --platform macos-arm64 | tee current.json
+          jq -e '.status=="up_to_date"' current.json
+          "$py" -IB -m freefall.cli update download --json --current "$old" --platform macos-arm64 --to "$PWD/verified" | tee download.json
+          jq -e '.status=="downloaded"' download.json
+          cmp "$image" "verified/$image"
