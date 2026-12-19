@@ -9,7 +9,7 @@ import Testing
          "releases_url":"https://github.com/davidqiangzi/freefall/releases",
          "notes_url":"https://github.com/davidqiangzi/freefall/releases/tag/zh-v0.3.1",
          "asset":{"name":"Freefall-zh-Hans-macOS-arm64.dmg","size":50,"sha256":"\(String(repeating: "b", count: 64))"}}
-        """
+        """.replacingOccurrences(of: "\n", with: "")
         guard case .available(let offer) = UpdateCheck.parse(Data(json.utf8), current: "0.3.0") else {
             Issue.record("Missing offer")
             return

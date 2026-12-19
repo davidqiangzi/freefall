@@ -8,6 +8,7 @@ from pathlib import Path
 import plistlib
 import re
 import shlex
+import shutil
 import subprocess as sp
 
 REPO = "walidboulanouar/freefall"
@@ -113,13 +114,15 @@ def sign(candidate):
 def prepare(work, dmg, tag, commit, digest):
     check(not (work / "Freefall.app").exists(), "Use a fresh work directory")
     check(not output("git", "status", "--porcelain", "--", "app/Sources", "app/Tests",
-                     "app/Resources", "app/Package.swift"), "Commit reviewed changes before packaging")
+                     "app/Resources", "app/Package.swift", "src/freefall"), "Commit reviewed changes before packaging")
     version = tag[1:]
     info = plistlib.loads((APP / "Resources/Freefall-Info.plist").read_bytes())
-    check(info["CFBundleIdentifier"] == "ai.freefall.app" and info["CFBundleShortVersionString"] == version
+    check(info["CFBundleIdentifier"] == "ai.freefall.app" and info["FreefallUpstreamVersion"] == version
+          and info["FreefallChannel"] == "davidqiangzi/freefall"
           and "zh-Hans" in info["CFBundleLocalizations"], "Check bundle identity, language and version")
     run("git", "merge-base", "--is-ancestor", commit, "HEAD")
-    run("git", "diff", "--exit-code", "--quiet", commit, "HEAD", "--", "src/freefall")
+    run("git", "diff", "--exit-code", "--quiet", commit, "HEAD", "--", "src/freefall",
+        ":(exclude)src/freefall/update.py", ":(exclude)src/freefall/update_keys.json")
     check((work / "tested-tree").read_text().strip() == output("git", "rev-parse", "HEAD:app"),
           "Re-run build-zh-hans.sh after changing the app")
     audit()
@@ -139,7 +142,8 @@ def prepare(work, dmg, tag, commit, digest):
         check(source.is_dir() and not source.is_symlink(), "Expected a single regular app")
         run("codesign", "--verify", "--deep", "--strict", source)
         upstream = plistlib.loads((source / "Contents/Info.plist").read_bytes())
-        for key in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleExecutable"):
+        check(upstream["CFBundleShortVersionString"] == version, "Wrong upstream version")
+        for key in ("CFBundleIdentifier", "CFBundleExecutable"):
             check(info[key] == upstream[key], f"Unexpected upstream {key}")
         brain = source / "Contents/Resources/brain"
         meta = json.loads((brain / "manifest.json").read_text())["freefall"]
@@ -152,6 +156,11 @@ def prepare(work, dmg, tag, commit, digest):
     binary = candidate / "Contents/MacOS/Freefall"
     binary.parent.mkdir()
     release_bin = APP / ".build/release"
+    ci = work / "products"
+    if ci.exists():
+        check((ci / "commit").read_text().strip() == output("git", "rev-parse", "HEAD"),
+              "GitHub build does not match this checkout")
+        release_bin = ci
     run("ditto", release_bin / "FreefallApp", binary)
     run("strip", "-S", binary)
     (candidate / "Contents/PkgInfo").write_bytes(b"APPL????")
@@ -163,6 +172,17 @@ def prepare(work, dmg, tag, commit, digest):
     run("ditto", release_bin / bundle, res / bundle)
     check(sha(res / bundle / TABLE) == sha(APP / "Sources/FreefallCore/Resources" / TABLE), "Stale translation")
     run("plutil", "-lint", res / "zh-Hans.lproj/InfoPlist.strings")
+    run("ditto", ROOT / "LICENSE", res / "LICENSE.txt")
+    pkg, = (res / "brain/python/lib").glob("python*/site-packages/freefall")
+    for name in ("update.py", "update_keys.json"):
+        dest = pkg / name
+        check(dest.is_file() and not dest.is_symlink() and candidate in dest.resolve().parents,
+              "Unexpected update module path")
+        shutil.copyfile(ROOT / "src/freefall" / name, dest)
+    check(not list((pkg / "__pycache__").glob("update.*.pyc")), "Stale update module cache")
+    for file in [candidate, *candidate.rglob("*")]:
+        if not file.is_symlink():
+            file.chmod(0o755 if file.is_dir() or file.stat().st_mode & 0o111 else 0o644)
     sign(candidate)
     env = dict(os.environ, FREEFALL_LANGUAGE="zh-Hans")
     test = work / "self-test"
@@ -174,7 +194,7 @@ def prepare(work, dmg, tag, commit, digest):
     run(binary, "--render-onboarding", work / "screens", env=env, timeout=120, stdout=sp.DEVNULL)
     check(len(list((work / "screens").glob("*.png"))) >= 30, "Missing onboarding previews")
     check(requirement(candidate) == requirement(LIVE), "Installed identity changed")
-    archive = work / f"Freefall-{tag}-zh-Hans.zip"
+    archive = work / f"Freefall-zh-v{info['CFBundleShortVersionString']}.zip"
     check(not archive.exists(), "Refusing to overwrite output")
     run("ditto", "-ck", "--keepParent", candidate, archive)
     run("unzip", "-tq", archive)

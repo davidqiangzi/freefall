@@ -42,7 +42,9 @@ from urllib.parse import urljoin, urlsplit
 
 # The public repo the releases come from. scripts/export_public.py rewrites
 # it to the repo named by --repo-url.
-FEED_REPO = "walidboulanouar/freefall"
+FEED_REPO = "davidqiangzi/freefall"
+ZH_PREFIX = "zh-"
+ZH_ASSET = "Freefall-zh-Hans-macOS-arm64.dmg"
 USER_AGENT = "Freefall-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "freefall-update.json"
@@ -329,7 +331,7 @@ def parse_manifest(raw: bytes) -> Manifest:
     if data["schema"] != 1 or isinstance(data["schema"], bool):
         raise UpdateError(f"{bad} (schema {data['schema']!r}, this build reads 1).")
     version, tag = data["version"], data["tag"]
-    if not isinstance(version, str) or not SEMVER.fullmatch(version) or tag != f"v{version}":
+    if not isinstance(version, str) or not SEMVER.fullmatch(version) or tag not in (f"v{version}", f"zh-v{version}"):
         raise UpdateError(f"{bad} (version {version!r}, tag {tag!r}).")
     for k in ("published", "notes_url"):
         if not isinstance(data[k], str):
@@ -436,10 +438,21 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         releases = json.loads(raw)
     except ValueError:
         raise UpdateError("GitHub's answer was not readable. Try again later.") from None
+    # Retain upstream fixture support only for explicit loopback tests.
+    chinese = feed.scheme == "https"
+    if not isinstance(releases, list):
+        raise UpdateError("Invalid GitHub release list.")
+    if chinese:
+        releases = [
+            dict(r, tag_name=r["tag_name"][len(ZH_PREFIX):])
+            for r in releases
+            if isinstance(r, dict) and isinstance(r.get("tag_name"), str)
+            and r["tag_name"].startswith("zh-v")
+        ]
     rel = pick_release(releases, current)
     if rel is None:
         return {"status": "up_to_date", "message": "Freefall is up to date."}
-    tag = rel["tag_name"]
+    tag = (ZH_PREFIX if chinese else "") + rel["tag_name"]
     manifest_raw = fetch(feed, feed.asset_url(tag, MANIFEST_NAME), MAX_MANIFEST_BYTES, timeout=timeout)
     sig = fetch(feed, feed.asset_url(tag, SIGNATURE_NAME), MAX_SIGNATURE_BYTES, timeout=timeout)
     verify_signature(manifest_raw, sig, keys)  # before anything in it is trusted
@@ -449,6 +462,9 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
     if parse_version(m.version) <= current:
         raise UpdateError("The update would go back to an older version, so it was refused.")
     asset = m.assets.get(platform)
+    if chinese and (asset is None or asset.name != ZH_ASSET or
+                    m.notes_url != f"{feed.releases_page}/tag/{tag}"):
+        raise UpdateError("Unexpected Simplified Chinese release asset or channel.")
     if asset is None:
         return {
             "status": "no_build",
