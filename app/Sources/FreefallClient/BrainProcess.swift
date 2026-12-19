@@ -258,7 +258,7 @@ public final class BrainProcess {
         do {
             try p.run()
         } catch {
-            return .failed("Could not start the brain (\(cmd.executable)): \(error.localizedDescription)")
+            return .failed(Lf("Could not start the brain (%@): %@", cmd.executable, error.localizedDescription))
         }
         process = p
         setOwner((token, host, port, requested ?? port))

@@ -296,7 +296,7 @@ public final class ClientSession {
             }
             if !t.start() {
                 if config.mode == .drive {
-                    events.disconnected("Drive requires Input Monitoring")
+                    events.disconnected(L("Drive requires Input Monitoring"))
                     return
                 }
                 events.log("input tap unavailable; user takeover detection is off")
@@ -446,11 +446,11 @@ public final class ClientSession {
         let cause = error as NSError
         let message: String
         if !permitted {
-            message = "Check Screen Recording permission"
+            message = L("Check Screen Recording permission")
         } else if cause.domain == "Freefall", cause.code == 2 {
-            message = source.options.targetApp == nil ? "Choose an app to share" : "Show the shared app's window"
+            message = source.options.targetApp == nil ? L("Choose an app to share") : L("Show the shared app's window")
         } else {
-            message = "Screen capture failed. Try reconnecting."
+            message = L("Screen capture failed. Try reconnecting.")
         }
         events.log("capture failed: \(cause.domain) (\(cause.code))")
         // Launching any app can trigger a retry in Private mode.
@@ -933,7 +933,7 @@ public final class ClientSession {
                 // Blocked, or allowed and then not sent after all (stale target,
                 // repeat guard): no click comes, so the Drop goes back now.
                 if s.outcome == "block" || s.withdrawn == true { overlay?.model.cancelPreview() }
-                if s.outcome == "block" { overlay?.model.showError(s.reason ?? "Blocked for safety") }  // showError fits it in 40
+                if s.outcome == "block" { overlay?.model.showError(L(s.reason ?? "Blocked for safety")) }  // showError fits it in 40
             }
         case EventType.confirmRequest:
             guard !takeoverPending else { return }
@@ -954,7 +954,7 @@ public final class ClientSession {
                 live = l.on ? l : nil
                 if !l.on { voice.flush() }
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
-                if let e = l.error { overlay?.model.showError(e) }
+                if let e = l.error { overlay?.model.showError(L(e)) }
                 events.liveState(l)
             }
         case EventType.liveTranscript:
@@ -1335,7 +1335,7 @@ public final class ClientSession {
         // it then shows the error without the name.
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            if let o = overlay { o.model.showError(o.visibleToCapture ? L("Blocked by another app") : note) }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {
@@ -1352,7 +1352,7 @@ public final class ClientSession {
         case .killAll:
             halt(nack: .escape)
             stopped = true
-            overlay?.model.set(state: .paused, text: "Stopped")
+            overlay?.model.set(state: .paused, text: L("Stopped"))
         }
     }
 

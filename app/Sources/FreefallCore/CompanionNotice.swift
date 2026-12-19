@@ -19,8 +19,7 @@ public struct CompanionNotice: Equatable, Sendable {
 
     /// `text` on one line within `limit` characters: whole words, then "…".
     public static func fit(_ text: String, limit: Int = limit) -> String {
-        let one = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-            .split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        let one = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard one.count > limit else { return one }
         var out = ""
         for word in one.split(separator: " ") {
@@ -29,7 +28,7 @@ public struct CompanionNotice: Equatable, Sendable {
             out = next
         }
         if out.isEmpty { out = String(one.prefix(limit - 1)) }  // one long word
-        while let last = out.last, ",;:-".contains(last) { out.removeLast() }
+        while let last = out.last, ",;:-，；：、".contains(last) { out.removeLast() }
         return out + "…"
     }
 
@@ -44,47 +43,47 @@ public struct CompanionNotice: Equatable, Sendable {
         let short: String
         switch code {
         case "timeout":
-            short = "Took too long, so I stopped"
+            short = L("Took too long, so I stopped")
         case "stuck":
-            short = "Stuck on the same step, so I stopped"
+            short = L("Stuck on the same step, so I stopped")
         case "max_turns":
-            short = "Ran out of steps before finishing"
+            short = L("Ran out of steps before finishing")
         case "unverified":
-            short = "Done, but I could not confirm it"
+            short = L("Done, but I could not confirm it")
         case "instant":
-            short = "That command did not run"
+            short = L("That command did not run")
         case "insert":
-            short = "Insert did not run"
+            short = L("Insert did not run")
         case "agent_acting":
-            short = "Another agent is acting"
+            short = L("Another agent is acting")
         case "acting_lock":
-            short = "Cannot create the acting lock"
+            short = L("Cannot create the acting lock")
         case "audio", "audio_busy", "audio_empty":
-            short = "I could not hear that"
+            short = L("I could not hear that")
         case "capture_start":
-            short = "Screen capture stopped"
+            short = L("Screen capture stopped")
         default:
-            short = modelProblem(lower)?.short ?? "That did not work"
+            short = modelProblem(lower)?.short ?? L("That did not work")
         }
         return CompanionNotice(short: short, full: withNextStep(msg.isEmpty ? short : msg, code: code))
     }
 
     /// The next step for each model failure, in the words the brain uses
     /// (providers/base.py `next_step`).
-    static let keyStep = "Re-enter the key in Settings > Models."
-    static let quotaStep = "Wait a minute or pick another model."
-    static let slowStep = "Try again, or pick a faster model."
-    static let networkStep = "Check your connection or proxy, then try again."
+    static let keyStep = L("Re-enter the key in Settings > Models.")
+    static let quotaStep = L("Wait a minute or pick another model.")
+    static let slowStep = L("Try again, or pick a faster model.")
+    static let networkStep = L("Check your connection or proxy, then try again.")
 
     static func modelProblem(_ lower: String) -> (short: String, step: String)? {
         if lower.contains("401") || lower.contains("403") || lower.contains("api key") || lower.contains("unauthorized") {
-            return ("The model refused the key", keyStep)
+            return (L("The model refused the key"), keyStep)
         } else if lower.contains("429") || lower.contains("quota") || lower.contains("rate limit") {
-            return ("The model is busy or out of quota", quotaStep)
+            return (L("The model is busy or out of quota"), quotaStep)
         } else if lower.contains("timed out") || lower.contains("took longer") || lower.contains("timeout") {
-            return ("The model took too long", slowStep)
+            return (L("The model took too long"), slowStep)
         } else if lower.contains("connect") || lower.contains("network") || lower.contains("offline") {
-            return ("Could not reach the model", networkStep)
+            return (L("Could not reach the model"), networkStep)
         }
         return nil
     }
@@ -106,24 +105,31 @@ public struct CompanionNotice: Equatable, Sendable {
     /// Lost the connection; Freefall is trying again by itself.
     public static func reconnecting(reason: String, attempt: Int, of total: Int) -> CompanionNotice {
         let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full = why.isEmpty
+            ? Lf("Freefall lost its connection to the brain. It is reconnecting by itself (try %d of %d). Nothing runs until it is back.",
+                 attempt, total)
+            : Lf("Freefall lost its connection to the brain (%@). It is reconnecting by itself (try %d of %d). Nothing runs until it is back.",
+                 why, attempt, total)
         return CompanionNotice(
-            short: "Lost the brain. Reconnecting",
-            full: "Freefall lost its connection to the brain" + (why.isEmpty ? "" : " (\(why))")
-                + ". It is reconnecting by itself (try \(attempt) of \(total)). Nothing runs until it is back.")
+            short: L("Lost the brain. Reconnecting"),
+            full: full)
     }
 
     /// Back after a lost connection.
     public static let reconnected = CompanionNotice(
-        short: "Back online",
-        full: "Freefall is connected to the brain again. A task that was running when the connection dropped was stopped; ask again to run it.")
+        short: L("Back online"),
+        full: L("Freefall is connected to the brain again. A task that was running when the connection dropped was stopped; ask again to run it."))
 
     /// Every try failed: the user decides what next.
     public static func gaveUp(reason: String, tries: Int) -> CompanionNotice {
         let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full = why.isEmpty
+            ? Lf("Freefall could not reach the brain after %d tries. Check Settings > Brain, or ask again to try once more.", tries)
+            : Lf("Freefall could not reach the brain after %d tries (%@). Check Settings > Brain, or ask again to try once more.",
+                 tries, why)
         return CompanionNotice(
-            short: "Can't reach the brain",
-            full: "Freefall could not reach the brain after \(tries) tries" + (why.isEmpty ? "" : " (\(why))")
-                + ". Check Settings > Brain, or ask again to try once more.")
+            short: L("Can't reach the brain"),
+            full: full)
     }
 
     // MARK: - Live
@@ -136,23 +142,23 @@ public struct CompanionNotice: Equatable, Sendable {
     /// first, because the bubble cuts long text. For a setting it never says
     /// the voice stays here: a brain someone else started can ignore it.
     public static func liveRefused(model: LocalSpeechModel?, whisperServer: Bool) -> CompanionNotice {
-        let why = " Live streams your voice to its model."
+        let why = L(" Live streams your voice to its model.")
         if let model {
             return CompanionNotice(
-                short: "\(model.name) is picked: Live is off",
+                short: Lf("%@ is picked: Live is off", model.name),
                 full: (whisperServer
-                    ? "To use Live, in Settings > Voice choose Cloud for Speech recognition and turn off Voice stays on this Mac."
-                    : "To use Live, choose Cloud instead of \(model.name) in Settings > Voice > Speech recognition.") + why)
+                    ? L("To use Live, in Settings > Voice choose Cloud for Speech recognition and turn off Voice stays on this Mac.")
+                    : Lf("To use Live, choose Cloud instead of %@ in Settings > Voice > Speech recognition.", model.name)) + why)
         }
         if whisperServer {
             return CompanionNotice(
-                short: "Voice stays on this Mac: Live is off",
-                full: "To use Live, turn off Voice stays on this Mac in Settings > Voice." + why)
+                short: L("Voice stays on this Mac: Live is off"),
+                full: L("To use Live, turn off Voice stays on this Mac in Settings > Voice.") + why)
         }
         return CompanionNotice(
-            short: "The brain keeps voice local: Live is off",
-            full: "To use Live, start the brain with a cloud --stt, or set stt in ~/.config/freefall/config.toml. "
-                + "If you just changed Settings > Voice, try again in a moment.")
+            short: L("The brain keeps voice local: Live is off"),
+            full: L("To use Live, start the brain with a cloud --stt, or set stt in ~/.config/freefall/config.toml. ")
+                + L("If you just changed Settings > Voice, try again in a moment."))
     }
 }
 
