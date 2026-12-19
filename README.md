@@ -6,76 +6,49 @@
   </picture>
 </h1>
 
+<h2 align="center">简体中文版 · macOS</h2>
+<p align="center">用语音或文字告诉 Freefall 你要做什么。它会根据屏幕内容规划步骤，帮你操作 Mac。</p>
 <p align="center">
-  <a href="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml"><img src="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
+  <a href="https://github.com/davidqiangzi/freefall/releases/latest/download/Freefall-zh-Hans-macOS-arm64.dmg"><img alt="下载简体中文版 DMG" src="https://img.shields.io/badge/下载简体中文版-DMG-238636?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+  <a href="https://github.com/davidqiangzi/freefall/releases/latest"><img alt="最新正式版" src="https://img.shields.io/github/v/release/davidqiangzi/freefall?style=for-the-badge&amp;label=正式版&amp;color=0969da"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/davidqiangzi/freefall/releases">全部版本</a> ·
+  <a href="https://github.com/davidqiangzi/freefall/releases/latest/download/SHA256SUMS">校验文件</a> ·
+  <a href="app/README.zh-Hans.md">维护指南</a> ·
+  <a href="LICENSE">MIT 许可</a>
 </p>
 
-<p align="center"><b>The #1 open-source alternative to OpenAI Skydive. Talk, it clicks.</b></p>
+## 版本记录
 
-<p align="center">
-  <img src="assets/freefall-hook-talk-small.gif" alt="Freefall in motion: you say what you want, and the Freefall companion flies to the right spot on screen and does it." width="420">
-</p>
+| 简体中文版 | 上游基础 | 主要变化 | 安装包 |
+| --- | --- | --- | --- |
+| [0.3.1](https://github.com/davidqiangzi/freefall/releases/tag/zh-v0.3.1) | [0.3.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.0) | 默认简体中文，独立更新通道，确认后安装并验证 | [下载 DMG · 115.5 MB](https://github.com/davidqiangzi/freefall/releases/download/zh-v0.3.1/Freefall-zh-Hans-macOS-arm64.dmg) |
 
-Freefall is a voice and screen agent for macOS that works with any model: OpenAI, Anthropic, Google Gemini, OpenRouter or a model running on your own machine. It streams your screen and your voice, starts acting while you are still talking, and hands quick judgments to a fast decision model so the big model only plans.
+[查看本版说明](releases/zh-v0.3.1.md) · [编译](https://github.com/davidqiangzi/freefall/actions/runs/50491659179) · [打包](https://github.com/davidqiangzi/freefall/actions/runs/50493174236) · [公开下载验收](https://github.com/davidqiangzi/freefall/actions/runs/50493772364)
 
-## Install
+## 安装和更新
 
-macOS 14 or later on Apple silicon; Intel Macs are not supported ([see below](#intel-mac)). Windows and Linux are in preview: a Windows MSI (not signed yet) and a Linux AppImage are on the [releases page](https://github.com/walidboulanouar/freefall/releases).
+适用于 **Apple Silicon 芯片的 Mac，macOS 14 或更高版本**。社区构建使用维护者固定签名，未获 Apple Developer ID 签名和公证。macOS 可能拦截首次打开，请核实下载来源并保持安全保护开启。
+
+1. [下载简体中文版 DMG](https://github.com/davidqiangzi/freefall/releases/latest/download/Freefall-zh-Hans-macOS-arm64.dmg)，核对校验文件。已有旧版时先备份并退出，再把 Freefall 拖入「应用程序」。
+2. 首次使用请选择自己的模型账户并按需授权。使用云端模型时，屏幕内容、应用文字和指令可能发送给所选服务商。
+3. 在「设置 → 语音」选择识别模型和语言，检查快捷键是否冲突。界面语言与语音识别语言可以分别设置。
+4. 从 0.3.1 起，在菜单选择「检查简体中文版更新…」。每日检查只提醒。确认「安装并重启」后才会下载、验签、安装并检查后台。
+
+> 从 0.3.0 迁移时，请使用本页 DMG。旧版更新入口和上游通用安装脚本可能覆盖中文界面。分享时推荐使用[正式发布页](https://github.com/davidqiangzi/freefall/releases/latest)。
+
+## 界面预览
 
 <p>
-  <a href="https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-macOS.dmg"><img src="https://img.shields.io/badge/Download-Freefall%20for%20macOS-black?style=for-the-badge&logo=apple" alt="Download Freefall for macOS (DMG)"></a>
+  <img src="assets/zh-Hans/model.png" width="48%" alt="浅色模式下的模型配置示例">
+  <img src="assets/zh-Hans/voice.png" width="48%" alt="深色模式下的语音配置示例">
 </p>
 
-<p align="center">
-  <sub>Special thanks to</sub><br>
-  <a href="https://looot.ai/?utm_source=freefall&utm_medium=readme&utm_campaign=sponsor&utm_content=readme-top">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/sponsors/looot-banner-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset="assets/sponsors/looot-banner-light.png">
-      <img src="assets/sponsors/looot-banner-light.png" width="640" alt="looot: Give your agent a wallet. 4,500+ APIs to spend it on. Start with $2 free.">
-    </picture>
-  </a><br>
-  <a href="https://github.com/loootai/looot">Star looot on GitHub</a>
-</p>
+预览使用模拟账户与设置。项目基于 [Freefall](https://github.com/walidboulanouar/freefall) 与 [PR #874](https://github.com/walidboulanouar/freefall/pull/874) 的本地化工作。
 
-One line in Terminal (checks the SHA-256 before it installs anything, no sudo):
-
-```bash
-curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
-```
-
-Homebrew is not published yet. Use the one-line installer or the DMG above.
-
-From source (needs the Command Line Tools, `xcode-select --install`, no Xcode, and Python 3.11+ or [uv](https://docs.astral.sh/uv/)):
-
-```bash
-git clone https://github.com/walidboulanouar/freefall && cd freefall
-make app                      # Python brain in .venv + Freefall.app, one command
-open app/build/Freefall.app
-```
-
-**First open of the DMG.** Freefall is not signed with an Apple Developer ID yet, so macOS blocks the first open:
-
-1. Drag Freefall to Applications and open it once. macOS says it cannot check it.
-2. Open System Settings > Privacy & Security and click **Open Anyway** (on macOS 14 you can instead right-click the app and choose **Open**).
-
-Once is enough. The one-line installer skips this step: it checks the download against the release's `SHA256SUMS` first and only then clears the quarantine flag on Freefall.app.
-
-The app starts its own brain. Before you pick anything, **See it work first** on the first page runs "scroll down" as a dry run: no model, no key, no permission; nothing is captured and nothing leaves your Mac. Onboarding then asks for three permissions, lets you pick a model and paste its key (saved in your login Keychain), tells you plainly what it will send and to whom (see [What leaves your computer](#what-leaves-your-computer)), then runs a **dry run**: Freefall plans steps on your real screen and shows where it would act, and clicks nothing. No key yet? Pick **Demo**, a scripted model that needs no key and no network.
-
-### Install with an AI agent
-
-You can ask an AI coding agent to install Freefall. The agent can download and build it; only you can grant macOS permissions, and they must go to **Freefall**, not to the agent's terminal or editor. A permission granted to Terminal, iTerm, Ghostty, Cursor or VS Code does nothing for Freefall.app.
-
-Steps for the agent:
-
-```bash
-curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh      # checks the SHA-256, installs Freefall.app, opens it
-# or, from source:
-git clone https://github.com/walidboulanouar/freefall && cd freefall && make app && open app/build/Freefall.app
-```
+<details>
+<summary>上游英文使用说明与诊断命令</summary>
 
 Steps for you, in the Freefall window that opens:
 
@@ -573,3 +546,5 @@ make test                     # Python tests, then Swift tests (CI runs the same
 MIT. See [LICENSE](LICENSE).
 
 The optional pointer lane talks to [Dexter-1 0.8B](https://huggingface.co/SteelmanLabs/Dexter-1-0.8B) by Steelman Labs, whose model and [server code](https://github.com/Steelman-Labs/dexter) are licensed under Apache 2.0. Neither is bundled; you run the server yourself.
+
+</details>

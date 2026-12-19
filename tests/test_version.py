@@ -38,7 +38,12 @@ def test_the_mac_app_carries_it():
     plist = ROOT / "app" / "Resources" / "Freefall-Info.plist"
     if not plist.exists():
         pytest.skip("no Mac app in this tree")
-    assert plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"] == VERSION
+    info = plistlib.loads(plist.read_bytes())
+    assert info["FreefallUpstreamVersion"] == VERSION
+    assert info["FreefallChannel"] == "davidqiangzi/freefall"
+    version = info["CFBundleShortVersionString"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert (ROOT / "releases" / f"zh-v{version}.md").is_file()
 
 
 def test_the_mac_app_shows_it_in_settings():

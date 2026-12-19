@@ -179,7 +179,19 @@ def prepare(work, dmg, tag, commit, digest):
         check(dest.is_file() and not dest.is_symlink() and candidate in dest.resolve().parents,
               "Unexpected update module path")
         shutil.copyfile(ROOT / "src/freefall" / name, dest)
-    check(not list((pkg / "__pycache__").glob("update.*.pyc")), "Stale update module cache")
+    # The official brain ships precompiled bytecode. Regenerate it from the
+    # fork's update client with a reproducible filename, never a local path.
+    py = res / "brain/python/bin/python3"
+    cache = pkg / "__pycache__"
+    check(not cache.is_symlink() and candidate in cache.resolve().parents, "Unexpected cache path")
+    for stale in cache.glob("update.*.pyc"):
+        check(stale.is_file() and not stale.is_symlink(), "Unexpected update module cache")
+        stale.rename(work / stale.name)
+    run(py, "-IB", "-c", "import py_compile,sys; py_compile.compile(sys.argv[1], "
+        "dfile='freefall/update.py', doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)",
+        pkg / "update.py")
+    run(py, "-IB", "-c", "from freefall import update; "
+        "assert update.FEED_REPO == 'davidqiangzi/freefall' and update.load_keys()")
     for file in [candidate, *candidate.rglob("*")]:
         if not file.is_symlink():
             file.chmod(0o755 if file.is_dir() or file.stat().st_mode & 0o111 else 0o644)
